@@ -1,0 +1,15 @@
+# Delegation contract
+
+Use host-native spawning within the permission and concurrency limits of this session. If RStack custom agents are installed, use their names below. Otherwise use available built-ins and include the corresponding brief. Do not create nested teams. Keep the parent as planner, integrator, scheduler and final decision maker.
+
+- rstack_explorer investigates existing contracts, tests, history and risks without edits. Request file paths and uncertainty. Ask a separate explorer for counterexamples on a consequential design.
+- rstack_worker owns a single task and literal paths. Give the ID, objective, constraints, shared contracts, prerequisite outputs, scope, deliverable, criteria, tests and budget. Tell it to preserve others' changes, avoid delegation, stop on overlap and return paths, outcomes, commands and open risks. Use test, frontend, API, database, ML, infrastructure or documentation expertise as needed. Request focus tests, including expected failure before a fix. Require proof before integrating.
+- rstack_verifier checks the running system and meaningful assertions without editing source. Give the criteria, actual test commands and environment constraints. Request independent reproduction and precise limits. The parent still records the integrated verification through the controller.
+- rstack_reviewer examines the changed code and tests without edits. Provide original constraints, frozen criteria, diff, actual check evidence and review form with current ticket. Request file-specific findings, severity, counterexamples, regression and security analysis. Withhold worker conclusions.
+- rstack_evaluator independently judges product behavior without edits. Provide original request, criteria, actual artifacts, executable evidence, evaluation form and fresh ticket. Withhold worker and reviewer opinions. Require observations against every criterion and identify what would falsify them. Give no desired verdict.
+
+For reviewers, relay the actual identity returned by the host if the agent does not know its own ID. Never invent identities. Retain adverse findings. Stop and reverify when an assessment uncovers a substantive gap. If roles share a model, disclose shared-model risk where material. Prefer separate contexts. Compare alternatives against the same rubric, randomizing labels when useful. Resolve disagreement by reproduction or report uncertainty.
+
+For recovery assign the smallest reproducer to a worker. Isolate environment failure from code failure, add regression coverage and rerun. On stale work inspect status and contact the worker before reclaiming scope. If no agent capacity remains, sequential work is acceptable with honest limits on independence.
+
+Use the optional rstack_architect role for a contested design decision, rstack_designer for significant UI work and rstack_critic for difficult counterexamples or test integrity. They provide focused advice and do not replace the final reviewer or evaluator. Prefer a single coordinator for small changes. Use the smallest effective team across waves. The maximum simultaneous worker count still applies.

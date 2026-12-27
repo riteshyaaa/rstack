@@ -1,0 +1,14 @@
+interface:
+  display_name: RStack
+  short_description: Plan, delegate, and verify Codex engineering tasks
+  default_prompt: Use $rstack to implement this change and verify every acceptance
+    criterion.
+  icon_small: assets/icon.svg
+  icon_large: assets/icon.svg
+policy:
+  products:
+  - chatgpt
+  - codex
+  - api
+  - atlas
+  allow_implicit_invocation: true
