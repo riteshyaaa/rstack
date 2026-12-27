@@ -1,0 +1,9 @@
+{
+  "name": "rstack-codex",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Install RStack for Codex",
+  "license": "MIT",
+  "bin": { "rstack-codex": "bin/setup.cjs" },
+  "files": ["bin/setup.cjs", "install.py", "skill/SKILL.md", "skill/agents/*.yaml", "skill/assets/*.svg", "skill/references/*.md", "skill/scripts/*.py", "agents/*.toml", "tests/*.py"]
+}

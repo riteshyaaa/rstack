@@ -36,3 +36,22 @@ jobs:
           python3 install.py install
           python3 install.py check
           python3 install.py uninstall
+      - name: Test the packaged installer
+        shell: bash
+        run: |
+          set -eu
+          package=$(npm pack --silent)
+          target="$(mktemp -d)/test project"
+          mkdir -p "$target"
+          npx --yes "./$package" --project "$target"
+          python install.py check --project "$target"
+          npx --yes "./$package" uninstall --project "$target"
+      - name: Verify the README command from GitHub
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'riteshyaaa/rstack'
+        shell: bash
+        run: |
+          export HOME="$(mktemp -d)"
+          if [ "$RUNNER_OS" = Windows ]; then export USERPROFILE="$(cygpath -w "$HOME")"; fi
+          cd "$HOME"
+          npx --yes github:riteshyaaa/rstack
+          python "$GITHUB_WORKSPACE/install.py" check

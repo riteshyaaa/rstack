@@ -2,7 +2,26 @@
 
 [Quick install](../README.md#install) works for all your projects. If you already installed RStack 2.0, open a new Codex chat and use `$rstack`. No reinstall is necessary.
 
-## Already downloaded the source?
+## Manage your installation
+
+The [quick install](../README.md#install) downloads the installer from GitHub with npx. It chooses a compatible Python interpreter and verifies the installed files. Run it again to check for missing files and restore them.
+
+| Action | Command |
+| --- | --- |
+| Verify | `npx --yes github:riteshyaaa/rstack check` |
+| Remove | `npx --yes github:riteshyaaa/rstack uninstall` |
+| Install in the current project only | `npx --yes github:riteshyaaa/rstack --project .` |
+
+If PowerShell blocks `npx.ps1`, use `npx.cmd` in place of `npx`. No policy change is needed.
+
+## Install without Node.js
+
+[Download the ZIP](https://github.com/riteshyaaa/rstack/archive/refs/heads/main.zip) and extract it. You still need Codex, Git and Python 3.11+.
+
+- **Windows** — double-click **install.cmd** in the extracted folder.
+- **macOS and Linux** — open the extracted folder in Terminal and run `python3 install.py install`.
+
+## Manage a downloaded copy
 
 Open a terminal in the folder containing `install.py`. Run only the command for your platform.
 

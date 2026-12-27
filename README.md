@@ -4,30 +4,17 @@ Give Codex a task. RStack helps it plan the work, coordinate agents, and show wh
 
 ## Install
 
-You need **Codex**, **Git**, and **Python 3.11+**. No extra Python packages are required.
-
-**Windows** — [Download the ZIP](https://github.com/riteshyaaa/rstack/archive/refs/heads/main.zip), extract it, and double-click **install.cmd** inside the extracted folder.
-
-**macOS or Linux** — run this in Terminal.
+Run this once in **Windows PowerShell**, **macOS Terminal**, or a **Linux terminal**.
 
 ```sh
-git clone https://github.com/riteshyaaa/rstack.git && python3 rstack/install.py install
+npx --yes github:riteshyaaa/rstack
 ```
 
-<details>
-<summary>Prefer PowerShell on Windows?</summary>
+Requires Codex, Git, Python 3.11+ and Node.js with npx. [Install without Node.js](docs/setup.md#install-without-nodejs)
 
-```powershell
-cmd /c "git clone https://github.com/riteshyaaa/rstack.git && py -3 rstack\install.py install"
-```
-
-</details>
-
-When you see **install OK**, the installer has verified the files. You only need to install once per user.
+Once you see **install OK**, open a new Codex chat in your Git project.
 
 ## Try it
-
-Start a **new Codex chat** in your Git project. Paste this into the chat, then replace the example with your own task.
 
 ```text
 $rstack Fix the checkout bug where a coupon can make the total negative.
