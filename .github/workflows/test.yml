@@ -8,7 +8,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        os: [ubuntu-latest, windows-latest, macos-latest]
         python: ['3.11', '3.13']
     runs-on: ${{ matrix.os }}
     steps:
@@ -20,3 +20,19 @@ jobs:
           python-version: ${{ matrix.python }}
       - run: python install.py selftest
       - run: python examples/skipped_suite.py
+      - name: Test the Windows launcher in a temporary home
+        if: runner.os == 'Windows'
+        shell: cmd
+        run: |
+          set "USERPROFILE=%RUNNER_TEMP%\RStack Test"
+          mkdir "%USERPROFILE%"
+          call install.cmd --no-pause || exit /b 1
+          python install.py check || exit /b 1
+          python install.py uninstall
+      - name: Test the Unix installer in a temporary home
+        if: runner.os != 'Windows'
+        run: |
+          export HOME="$(mktemp -d)"
+          python3 install.py install
+          python3 install.py check
+          python3 install.py uninstall

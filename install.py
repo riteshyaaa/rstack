@@ -5,6 +5,9 @@ from pathlib import Path
 import argparse
 import shutil
 import sys
+if sys.version_info < (3, 11):
+    sys.exit("RStack needs Python 3.11 or newer. Please upgrade Python and try again.")
+
 import tomllib
 import hashlib
 import os
@@ -37,7 +40,7 @@ def files():
                     compile(raw, str(path), "exec")
                 payload[prefix + "/" + path.relative_to(source).as_posix()] = raw.encode("utf-8")
     if len(payload) != 17:
-        raise ValueError("Expected the complete v2.0 source tree with 17 runtime files.")
+        raise ValueError("Extract the full RStack ZIP before installing. Keep skill/ and agents/ beside install.py.")
     return payload
 
 
@@ -197,6 +200,8 @@ def run():
             return int(not unittest.TextTestRunner(verbosity=2).run(suite).wasSuccessful())
     if not base.is_dir():
         raise ValueError("Choose an existing directory.")
+    if opts.action == "install" and not shutil.which("git"):
+        raise ValueError("Install Git from https://git-scm.com/downloads and reopen your terminal.")
     n=apply(base,opts.action)
     print(f"{opts.action} OK. {n} files changed under {base.resolve()}.")
     if opts.action!="uninstall":
