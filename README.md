@@ -21,6 +21,10 @@ $rstack Fix the checkout bug where a coupon can make the total negative.
 Reproduce it first, then verify the fix and show me the test results.
 ```
 
+## What's new in 2.1
+
+RStack starts with one worker slot and gives you a compact summary of checks, retries and time spent. For deterministic checks with declared dependencies, `verify --affected` can reuse passing results within the same run. Use `resume` to see the next step after an interruption. [Configure verification and reporting](skill/references/efficiency.md)
+
 ## Why use RStack?
 
 - **Protect regression tests.** A tracked bug fix must pass the same test that exposed the bug.

@@ -1,6 +1,6 @@
 # Setup and removal
 
-[Quick install](../README.md#install) works for all your projects. If you already installed RStack 2.0, open a new Codex chat and use `$rstack`. No reinstall is necessary.
+[Quick install](../README.md#install) works for all your projects. To upgrade from 2.0 to 2.1, run the quick install again and open a new Codex chat. The installer recognizes unchanged 2.0 files and stops if it finds local edits.
 
 ## Manage your installation
 
