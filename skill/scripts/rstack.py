@@ -1,4 +1,4 @@
-"""RStack 2.0. Local workflow controller for Codex. Python 3.11+, Git."""
+"""RStack 2.1. Local workflow controller for Codex. Python 3.11+, Git."""
 import argparse
 import datetime as dt
 import hashlib
@@ -16,6 +16,7 @@ import uuid
 import threading
 sys.dont_write_bytecode = True
 import quality
+import efficiency
 
 ROOT = Path.cwd().resolve()
 STATE = ROOT / ".rstack"
@@ -154,7 +155,8 @@ def validate(p):
         seen |= ready
     require("all" not in p["checks"], "Reserved check name: all")
     for c in p["checks"].values():
-        keys(c, "argv covers proof min_pass")
+        keys({k:v for k,v in c.items() if k not in ("phase", "reuse")}, "argv covers proof min_pass")
+        efficiency.validate(c, scope, require)
         refs(c["covers"], p["criteria"])
         args = c["argv"]
         require(isinstance(args, list) and args and all(note(x) for x in args), "Empty command.")
@@ -253,7 +255,7 @@ def reopen(s, task, diagnosis):
     return sorted(dirty)
 
 
-def execute(c, timeout, prior):
+def execute(c, timeout, prior, verbose=False):
     argv = c["argv"]
     start = time.monotonic()
     require(1 <= timeout <= 3600, "Timeout must be between 1 and 3600 seconds.")
@@ -277,6 +279,8 @@ def execute(c, timeout, prior):
             stream_hash.update(chunk)
             tail.extend(chunk)
             del tail[:-262144]
+            if not verbose:
+                continue
             try:
                 sys.stderr.buffer.write(chunk)
                 sys.stderr.buffer.flush()
@@ -308,7 +312,7 @@ def execute(c, timeout, prior):
     return record
 
 
-def check(s, name, timeout, mode, protect):
+def check(s, name, timeout, mode, protect, affected=False, verbose=False):
     baseline = mode=="baseline"
     red = mode=="reproduce"
     require(name == "all" or name in s["plan"]["checks"], "Unknown check.")
@@ -326,17 +330,30 @@ def check(s, name, timeout, mode, protect):
                 "Baseline only before work.")
     else:
         require(all(t["state"] in DONE for t in s["tasks"].values()), "Finish implementation first.")
+    require(snapshot() == s["known"], "Files changed. Inspect and reconcile.")
+    if mode == "verify":
+        selected = [k for k in s["plan"]["checks"] if name in ("all", k)]
+        if affected and green(s) and all(efficiency.decision(s,k)[1] == "inputs match" for k in selected):
+            return {k:dict(s["checks"][k], reused=True, seconds=0,
+                           selection="current evidence retained") for k in selected}
         invalidate_reviews(s)
         s["refinement"] = None
-    require(snapshot() == s["known"], "Files changed. Inspect and reconcile.")
     results = s["red"] if red else s.setdefault("baseline", {}) if baseline else s["checks"]
     out = {}
     for k,c in s["plan"]["checks"].items():
         if name not in ("all", k):
             continue
-        print("Running", k, packed(c["argv"]), file=sys.stderr, flush=True)
         prior = {} if baseline or red else s.get("baseline",{}).get(k,{})
-        record = execute(c, timeout, prior)
+        key, why = efficiency.decision(s, k) if mode == "verify" else (None, mode)
+        if affected and why == "inputs match":
+            record = dict(s["cache"][k]["record"], reused=True, seconds=0,
+                          selection=why, source_snapshot=s["cache"][k]["record"]["snapshot"])
+        else:
+            s.setdefault("cache", {}).pop(k, None)
+            record = execute(c, timeout, prior, verbose)
+            record.update(reused=False, selection=why if affected else "fresh " + mode)
+            if key:
+                record["signature"] = key
         if red:
             record["protected"] = {p:s["known"][p] for p in protect}
         elif not baseline and k in s["red"]:
@@ -352,15 +369,15 @@ def check(s, name, timeout, mode, protect):
             s["issues"] = delta
             record.update(code=None, reason="check changed files", changed=delta)
             invalidate(s)
+            s["cache"] = {}
             break
+        if key and record["code"] == 0 and not record["reused"]:
+            s["cache"][k] = {"key":key, "record":record.copy()}
     if red or baseline:
         return out
-    if not green(s):
-        for t in s["tasks"].values():
-            t["state"] = "IMPLEMENTED"
-    if green(s):
-        for t in s["tasks"].values():
-            t["state"] = "VERIFIED"
+    state = "VERIFIED" if green(s) else "IMPLEMENTED"
+    for task in s["tasks"].values():
+        task["state"] = state
     return out
 
 
@@ -374,7 +391,8 @@ def invalidate_reviews(s):
 
 
 def green(s):
-    return all(s["checks"].get(k, {}).get("code") == 0 for k in s["plan"]["checks"])
+    return (all(s["checks"].get(k, {}).get("code") == 0 for k in s["plan"]["checks"])
+            and not efficiency.stale(s))
 
 
 def refinement(s, data):
@@ -450,6 +468,37 @@ def verdict(s, drift):
     return "PARTIAL"
 
 
+def head():
+    result = subprocess.run(["git","rev-parse","--verify","HEAD"], capture_output=True)
+    return result.stdout.decode().strip() if result.returncode == 0 else None
+
+
+def brief(s):
+    full = report(s)
+    output = {k:full[k] for k in ("status","next_action","hash","ticket","snapshot")}
+    output["work"] = full["work"]
+    output["tasks"] = {k:t["state"] for k,t in s["tasks"].items()}
+    output["drift_count"] = len(full["drift"])
+    output["drift_sample"] = full["drift"][:5]
+    output["stale_checks"] = efficiency.stale(s)
+    output["checkpoint"] = full["checkpoint"]
+    output["checks"] = compact(s["checks"])
+    output["workers"] = s["workers"]
+    output["active_seconds"] = full["active_seconds"]
+    output["issues"] = full["issues"][:5]
+    output["pending_checks"] = [k for k in s["plan"]["checks"]
+                                if s["checks"].get(k, {}).get("code") != 0 or k in output["stale_checks"]]
+    output["next_verification"] = {k:efficiency.decision(s,k)[1] for k in s["plan"]["checks"]} if (
+        not full["drift"] and not running(s) and not full["issues"]) else None
+    return output
+
+
+def compact(records):
+    return {k:{f:v for f,v in item.items() if f in (
+        "code","exit_code","changed_tests","reason","seconds","passed","failed","skipped","selection","reused")}
+        for k,item in records.items()}
+
+
 def report(s):
     files = snapshot()
     drift = changed(s["known"], files)
@@ -483,13 +532,32 @@ def report(s):
         action = "Missing independence. Seek fresh review and evaluation or report PARTIAL."
     else:
         action = "Record any validated lesson and deliver."
-    return dict(version=s.get("version",1),refinement=s.get("refinement"),red=s.get("red",{}),ticket=s["round"], status=status, next_action=action, active_seconds=active, drift=drift, issues=s["issues"],
+    checkpoint = s.get("checkpoint")
+    if checkpoint:
+        current = (checkpoint["snapshot"] == digest(packed(files).encode())
+                   and checkpoint["ticket"] == s["round"] and checkpoint["head"] == head())
+        checkpoint = dict(checkpoint, current=current)
+        if current and status == "COMPLETE":
+            action = checkpoint["next"]
+    return dict(checkpoint=checkpoint, work=efficiency.summary(s), version=s.get("version",1),refinement=s.get("refinement"),red=s.get("red",{}),ticket=s["round"], status=status, next_action=action, active_seconds=active, drift=drift, issues=s["issues"],
                 changed=changed(s["start"], files), snapshot=digest(packed(files).encode()),
                 **{k:s[k] for k in ("started","hash","plan","workers","retries","tasks","checks","assessments","lessons")}, baseline=s.get("baseline",{}))
 
 
 def operate(s, a):
     op = a.op
+    if op == "usage":
+        require(a.seconds is not None or a.tokens is not None, "Supply host counts or elapsed seconds.")
+        require(a.seconds is None or 0 <= a.seconds <= 31536000, "Invalid duration.")
+        require(a.tokens is None or a.tokens >= 0, "Invalid token count.")
+        return dict(phase=a.phase, seconds=a.seconds, tokens=a.tokens)
+    if op == "checkpoint":
+        require(len(a.done) <= 300 and len(a.next) <= 300, "Keep each handoff under 300 characters.")
+        require(not running(s) and snapshot() == s["known"], "Inspect drift and close workers first.")
+        s["checkpoint"] = dict(done=note(a.done), next=note(a.next), at=stamp(),
+                               snapshot=digest(packed(s["known"]).encode()),
+                               head=head(), ticket=s["round"])
+        return s["checkpoint"]
     if op == "dispatch":
         return dispatch(s)
     if op == "finish":
@@ -507,8 +575,10 @@ def operate(s, a):
     if op=="refine":
         return refinement(s,read(a.file))
     if op in ("baseline","verify","reproduce"):
+        require(1 <= a.timeout <= 3600, "Timeout must be between 1 and 3600 seconds.")
         require(a.approve == s["hash"], "Inspect the frozen plan and supply its full hash with --approve.")
-        return check(s, a.name, a.timeout, op, getattr(a,"protect",[]))
+        return check(s, a.name, a.timeout, op, getattr(a,"protect",[]),
+                     getattr(a, "affected", False), a.verbose)
     if op in ("review","evaluate"):
         return assessment(s, op, read(a.file))
     if op == "learn":
@@ -521,6 +591,8 @@ def operate(s, a):
         if not any(" ".join(t["rule"].casefold().split())==" ".join(item["rule"].casefold().split()) for t in s["lessons"]):
             s["lessons"].append(item)
         return s["lessons"]
+    if op in ("resume","summary") or (op == "report" and a.brief):
+        return brief(s)
     if op in ("status","report"):
         return report(s)
     if op == "history":
@@ -531,13 +603,22 @@ def operate(s, a):
 def cli():
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="op", required=True)
-    for op in ("dispatch","status","report","history","doctor","lessons","prepare","discover"):
-        sub.add_parser(op)
+    p = sub.add_parser("checkpoint")
+    p.add_argument("--done", required=True)
+    p.add_argument("--next", required=True)
+    p = sub.add_parser("usage")
+    p.add_argument("phase", choices=efficiency.PHASES)
+    p.add_argument("--seconds", type=float)
+    p.add_argument("--tokens", type=int)
+    for op in ("resume","summary","dispatch","status","report","history","doctor","lessons","prepare","discover"):
+        p = sub.add_parser(op)
+        if op == "report":
+            p.add_argument("--brief", action="store_true")
     for op in ("start","inspect","learn","review","evaluate","refine"):
         p = sub.add_parser(op)
         p.add_argument("file")
         if op == "start":
-            p.add_argument("--workers",type=int,default=4)
+            p.add_argument("--workers",type=int,default=1)
             p.add_argument("--retries",type=int,default=3)
             p.add_argument("--archive",action="store_true",help="Save the old run before starting another.")
     p = sub.add_parser("finish")
@@ -555,6 +636,9 @@ def cli():
         p.add_argument("name",nargs="?",default="all")
         p.add_argument("--timeout",type=int,default=300)
         p.add_argument("--approve",required=True)
+        p.add_argument("--verbose",action="store_true")
+        if op == "verify":
+            p.add_argument("--affected",action="store_true")
         if op=="reproduce":
             p.add_argument("--protect",action="append",required=True)
     return parser.parse_args()
@@ -595,18 +679,23 @@ def main():
             require(not row or (a.archive and (not running(s) or s.get("version")!=2)), "Active run. Use status or --archive after closing workers.")
             s = initialize(read(a.file),a.workers,a.retries)
             run = db.execute("INSERT INTO runs(data) VALUES(?)",("{}",)).lastrowid
-            out = dict(run=run,hash=s["hash"],plan=s["plan"])
+            out = dict(run=run,hash=s["hash"],workers=s["workers"],tasks=s["order"])
         else:
             run = row[0]
-            if a.op not in ("history","report","status"):
+            if a.op not in ("history","report","status","summary","resume"):
                 require(s.get("version")==2, "Legacy run is read-only. Use a new v2 plan and start --archive.")
                 require(digest(packed(s["plan"]).encode())==s["hash"],"Frozen plan integrity check failed.")
                 if a.op in ("baseline","verify","reproduce"):
                     validate(s["plan"])
             out = operate(s,a)
-        if a.op in ("status","history","report"):
+        if a.op in ("status","history","report","summary","resume"):
             return out, int(a.op=="report" and out["status"]!="COMPLETE")
         event = dict(at=stamp(),operation=a.op)
+        if a.op in ("checkpoint","usage"):
+            event[a.op] = out
+        if a.op == "verify" and green(s) and any(
+                r.get("selection") != "current evidence retained" for r in out.values()):
+            event["verified"] = digest(packed(s["known"]).encode())
         if a.op in ("baseline","verify","reproduce","reconcile","dispatch","finish","retry"):
             event["outcome"] = out
         if a.op=="refine":
@@ -620,8 +709,12 @@ def main():
         db.execute("UPDATE runs SET data=? WHERE id=?", (packed(s),run))
         db.commit()
         bad = a.op in ("verify","baseline") and any(x["code"]!=0 for x in out.values())
+        if a.op == "verify" and a.name == "all" and not green(s):
+            bad = True
         if a.op=="reproduce":
             bad = not all(v.get("failed",0)>0 and v.get("exit_code") not in (None,0) for v in out.values()) or bool(s["issues"])
+        if a.op in ("baseline","verify","reproduce") and not a.verbose:
+            out = compact(out)
         return out,int(bad)
     finally:
         db.close()

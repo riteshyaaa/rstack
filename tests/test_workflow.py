@@ -98,7 +98,7 @@ class WorkflowTests(unittest.TestCase):
 
     def test_conflicts_and_dependency_order(self):
         self.plan["tasks"].update(B=self.task("src"),C=self.task("src/lib"),D=self.task("docs","A"))
-        self.start()
+        self.start("--workers","2")
         self.assertEqual(set(self.call("dispatch")),{"A","B"})
         self.call("finish","A","a","ok")
         self.call("dispatch",rc=2)
@@ -107,7 +107,7 @@ class WorkflowTests(unittest.TestCase):
 
     def test_parallel_cap(self):
         self.plan["tasks"].update({f"Job{i}":self.task(f"file{i}") for i in range(6)})
-        self.start()
+        self.start("--workers","4")
         self.assertEqual(len(self.call("dispatch")),4)
 
     def test_path_escape(self):
