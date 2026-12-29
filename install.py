@@ -1,4 +1,4 @@
-"""RStack 2.0 for local Codex. Install with Python 3.11 or newer and Git.
+"""RStack 2.1 for local Codex. Install with Python 3.11 or newer and Git.
 Run with no arguments to see the available actions. No network calls during setup.
 """
 from pathlib import Path
@@ -17,6 +17,14 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parent
+
+
+PREVIOUS_RELEASE = {
+    ".agents/skills/rstack/SKILL.md": "442ee54d8995095abc335cd92eebc24aac7913adac8ae64b60204ef00e8f5257",
+    ".agents/skills/rstack/scripts/rstack.py": "492ed0b1dace13e575845566971937ba7823f4390707009af307f951c65f4c0d",
+    ".agents/skills/rstack/references/controller.md": "96edd30260160d46d8cc63487e2f9f7270b6ff93d3f8def56c8afa3c338ccab9"
+}
+LOCAL_PREVIEW = {".agents/skills/rstack/scripts/rstack.py": "512ac3ea26236dcd8d3991652f44d292b300f31dc3e8368824bd9613a188e8cd"}
 
 
 def files():
@@ -39,7 +47,7 @@ def files():
                 if path.suffix == ".py":
                     compile(raw, str(path), "exec")
                 payload[prefix + "/" + path.relative_to(source).as_posix()] = raw.encode("utf-8")
-    if len(payload) != 17:
+    if len(payload) != 19:
         raise ValueError("Extract the full RStack ZIP before installing. Keep skill/ and agents/ beside install.py.")
     return payload
 
@@ -65,7 +73,7 @@ def apply(base, action):
         if dest.exists():
             if dest.is_file() and action=="install" and dest.read_bytes()!=data:
                 previous=dest.read_bytes()
-                if rel in LEGACY and hashlib.sha256(previous).hexdigest()==LEGACY[rel]:
+                if hashlib.sha256(previous).hexdigest() in (LEGACY.get(rel), PREVIOUS_RELEASE.get(rel), LOCAL_PREVIEW.get(rel)):
                     updates[dest]=(previous,data)
                     continue
             if not dest.is_file() or dest.read_bytes() != data:
@@ -191,11 +199,13 @@ def run():
             base=Path(folder)
             apply(base,"install")
             CONTROLLER=base/".agents/skills/rstack/scripts/rstack.py"
-            from tests import test_workflow
+            from tests import test_efficiency, test_workflow
+            test_efficiency.CLI = CONTROLLER
             test_workflow.CONTROLLER = CONTROLLER
             suite = unittest.TestSuite([
                 unittest.defaultTestLoader.loadTestsFromTestCase(SetupTests),
-                unittest.defaultTestLoader.loadTestsFromModule(test_workflow)
+                unittest.defaultTestLoader.loadTestsFromModule(test_workflow),
+                unittest.defaultTestLoader.loadTestsFromModule(test_efficiency)
             ])
             return int(not unittest.TextTestRunner(verbosity=2).run(suite).wasSuccessful())
     if not base.is_dir():
